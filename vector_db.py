@@ -18,12 +18,12 @@ class QdrantStorage:
 
     # Search for most similar vectors to a query embedding
     def search(self, query_vector, top_k: int = 5):
-        results = self.client.search(
+        results = self.client.query_points(
             collection_name=self.collection,
-            query_vector=query_vector,
+            query=query_vector,
             with_payload=True,
             limit=top_k
-        )
+        ).points
         contexts = []
         sources = set()
 

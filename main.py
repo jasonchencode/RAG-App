@@ -4,6 +4,7 @@ import inngest
 import inngest.fast_api
 from inngest.experimental import ai
 from dotenv import load_dotenv
+from openai import OpenAI
 import uuid
 import os
 import datetime
@@ -128,4 +129,4 @@ app = FastAPI()
 def health():
     return {"status": "ok"}
 
-inngest.fast_api.serve(app, inngest_client, [rag_ingest_pdf])
+inngest.fast_api.serve(app, inngest_client, [rag_ingest_pdf, rag_query_pdf])
