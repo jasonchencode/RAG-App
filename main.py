@@ -40,10 +40,23 @@ async def rag_ingest_pdf(ctx: inngest.Context):
     def _upsert(chunks_and_src: RAGChunkAndSrc) -> RAGUpsertResult:
         chunks = chunks_and_src.chunks
         source_id = chunks_and_src.source_id
-        vecs = embed_texts(chunks)
+        texts = [chunk.text for chunk in chunks]
+        vecs = embed_texts(texts)
         # UUID v5 ensures there are no duplicates
-        ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{i}")) for i in range(len(chunks))]
-        payloads = [{"source": source_id, "text": chunks[i]} for i in range(len(chunks))]
+        ids = [
+            str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{chunk.chunk_index}"))
+            for chunk in chunks
+        ]
+        payloads = [
+            {
+                "source": source_id,
+                "text": chunk.text,
+                "chunk_index": chunk.chunk_index,
+                "page_number": chunk.page_number,
+                "page_end": chunk.page_end,
+            }
+            for chunk in chunks
+        ]
         get_qdrant_storage().upsert(ids, vecs, payloads)
         return RAGUpsertResult(ingested=len(chunks))
 

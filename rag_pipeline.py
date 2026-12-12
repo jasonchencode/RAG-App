@@ -16,7 +16,7 @@ def retrieve_context(
     query_embedding = embed_texts([question])[0]
     qdrant_storage = storage or get_qdrant_storage()
     results = qdrant_storage.search(query_embedding, top_k=top_k)
-    return RAGSearchResult(contexts=results["contexts"], sources=results["sources"])
+    return RAGSearchResult(chunks=results["chunks"], sources=results["sources"])
 
 # Generate a ChatGPT response solely from retrieved context
 def generate_answer(
