@@ -4,12 +4,12 @@ import inngest
 import inngest.fast_api
 from inngest.experimental import ai
 from dotenv import load_dotenv
-from openai import OpenAI
+from rag_pipeline import retrieve_context, generate_answer
 import uuid
 import os
 import datetime
 from data_loader import load_and_chunk_pdf, embed_texts
-from vector_db import QdrantStorage
+from vector_db import get_qdrant_storage
 from custom_types import RAGQueryResult, RAGSearchResult, RAGUpsertResult, RAGChunkAndSrc
 
 
@@ -44,7 +44,7 @@ async def rag_ingest_pdf(ctx: inngest.Context):
         # UUID v5 ensures there are no duplicates
         ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{i}")) for i in range(len(chunks))]
         payloads = [{"source": source_id, "text": chunks[i]} for i in range(len(chunks))]
-        QdrantStorage().upsert(ids, vecs, payloads)
+        get_qdrant_storage().upsert(ids, vecs, payloads)
         return RAGUpsertResult(ingested=len(chunks))
 
 
@@ -61,61 +61,15 @@ async def rag_query_pdf(ctx: inngest.Context):
     question = ctx.event.data["question"]
     top_k = ctx.event.data.get("top_k", 5)
 
-    # Search the vector database for relevant chunks
-    def _search(question: str, top_k: int) -> RAGSearchResult:
-        query_embedding = embed_texts([question])[0]
-        storage = QdrantStorage()
-        results = storage.search(query_embedding, top_k=top_k)
-        return RAGSearchResult(contexts=results["contexts"], sources=results["sources"])
-
-    # Generate a ChatGPT response solely from retrieved context
-    def _generate_answer(search_result: RAGSearchResult, question: str) -> RAGQueryResult:
-        contexts = search_result.contexts
-        sources = search_result.sources
-        
-        if not contexts:
-            return RAGQueryResult(
-                answer="I couldn't find any relevant information in the documents to answer your question.",
-                sources=[],
-                num_contexts=0
-            )
-        
-        # Build context string
-        context_str = "\n\n---\n\n".join(contexts)
-        
-        # Generate answer using OpenAI
-        client = OpenAI()
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are a helpful assistant that answers questions based on the provided context. "
-                               "Only use information from the context to answer. If the context doesn't contain "
-                               "enough information to answer the question, say so."
-                },
-                {
-                    "role": "user",
-                    "content": f"Context:\n{context_str}\n\n---\n\nQuestion: {question}"
-                }
-            ],
-            temperature=0.3,
-            max_tokens=1000
-        )
-        
-        # Respond with most similar vector (top choice)
-        answer = response.choices[0].message.content
-        return RAGQueryResult(answer=answer, sources=sources, num_contexts=len(contexts))
-
     search_result = await ctx.step.run(
         "search-documents",
-        lambda: _search(question, top_k),
+        lambda: retrieve_context(question, top_k),
         output_type=RAGSearchResult
     )
     
     result = await ctx.step.run(
         "generate-answer",
-        lambda: _generate_answer(search_result, question),
+        lambda: generate_answer(search_result, question),
         output_type=RAGQueryResult
     )
     

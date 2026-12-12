@@ -1,15 +1,27 @@
+from functools import lru_cache
 from qdrant_client import QdrantClient
 from qdrant_client.models import VectorParams, Distance, PointStruct
 
 class QdrantStorage: 
-    # Initialize Qdrant client and create collection if it does not exist
-    def __init__(self, url="http://localhost:6333", collection="docs", dim=3072):
+    # Initialize Qdrant client and optionally create collection if it does not exist
+    def __init__(
+        self,
+        url: str = "http://localhost:6333",
+        collection: str = "docs",
+        dim: int = 3072,
+        ensure_collection: bool = True,
+    ):
         self.client = QdrantClient(url=url, timeout=30) # if no response, wait 30 seconds before raising an error
         self.collection = collection
+        self.dim = dim
+        if ensure_collection:
+            self.ensure_collection()
+
+    def ensure_collection(self) -> None:
         if not self.client.collection_exists(self.collection):
             self.client.create_collection(
                 collection_name=self.collection,
-                vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
+                vectors_config=VectorParams(size=self.dim, distance=Distance.COSINE),
             )
     # Upsert vectors and metadata in collection
     def upsert(self, ids, vectors, payloads):
@@ -37,3 +49,13 @@ class QdrantStorage:
                 sources.add(source)
 
         return {"contexts": contexts, "sources": list(sources)}
+
+
+@lru_cache(maxsize=4)
+def get_qdrant_storage(
+    url: str = "http://localhost:6333",
+    collection: str = "docs",
+    dim: int = 3072,
+) -> QdrantStorage:
+    return QdrantStorage(url=url, collection=collection, dim=dim, ensure_collection=True)
+
