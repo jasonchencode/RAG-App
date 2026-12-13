@@ -1,21 +1,45 @@
 """Shared RAG operations for workflows and offline benchmarks."""
 
+import os
 from openai import OpenAI
 
 from custom_types import RAGQueryResult, RAGSearchResult
 from data_loader import embed_texts, get_openai_client
 from vector_db import QdrantStorage, get_qdrant_storage
 
+DEFAULT_SCORE_THRESHOLD = 0.3
+_UNSET = object()
+
+
+def get_default_score_threshold() -> float | None:
+    raw = os.getenv("RAG_SCORE_THRESHOLD")
+    if raw is None:
+        return DEFAULT_SCORE_THRESHOLD
+    raw = raw.strip()
+    if not raw or raw.lower() == "none":
+        return None
+    return float(raw)
+
 
 # Search the vector database for relevant chunks
 def retrieve_context(
     question: str,
     top_k: int = 5,
+    score_threshold: float | None | object = _UNSET,
     storage: QdrantStorage | None = None,
 ) -> RAGSearchResult:
+    resolved_threshold = (
+        get_default_score_threshold()
+        if score_threshold is _UNSET
+        else score_threshold
+    )
     query_embedding = embed_texts([question])[0]
     qdrant_storage = storage or get_qdrant_storage()
-    results = qdrant_storage.search(query_embedding, top_k=top_k)
+    results = qdrant_storage.search(
+        query_embedding,
+        top_k=top_k,
+        score_threshold=resolved_threshold,
+    )
     return RAGSearchResult(chunks=results["chunks"], sources=results["sources"])
 
 # Generate a ChatGPT response solely from retrieved context

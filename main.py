@@ -74,9 +74,15 @@ async def rag_query_pdf(ctx: inngest.Context):
     question = ctx.event.data["question"]
     top_k = ctx.event.data.get("top_k", 5)
 
+    if "score_threshold" in ctx.event.data:
+        score_threshold = ctx.event.data["score_threshold"]
+        search_fn = lambda: retrieve_context(question, top_k, score_threshold=score_threshold)
+    else:
+        search_fn = lambda: retrieve_context(question, top_k)
+
     search_result = await ctx.step.run(
         "search-documents",
-        lambda: retrieve_context(question, top_k),
+        search_fn,
         output_type=RAGSearchResult
     )
     

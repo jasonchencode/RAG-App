@@ -31,12 +31,18 @@ class QdrantStorage:
         self.client.upsert(self.collection, points=points)
 
     # Search for most similar vectors to a query embedding
-    def search(self, query_vector, top_k: int = 5):
+    def search(
+        self,
+        query_vector,
+        top_k: int = 5,
+        score_threshold: float | None = None,
+    ):
         results = self.client.query_points(
             collection_name=self.collection,
             query=query_vector,
             with_payload=True,
-            limit=top_k
+            limit=top_k,
+            score_threshold=score_threshold,
         ).points
         chunks: list[RetrievedChunk] = []
         contexts: list[str] = []
