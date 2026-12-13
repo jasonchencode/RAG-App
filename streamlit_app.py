@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from pathlib import Path
 import time
 
@@ -18,13 +19,23 @@ def get_inngest_client() -> inngest.Inngest:
     return inngest.Inngest(app_id="rag_app", is_production=False)
 
 
-def save_uploaded_pdf(file) -> Path:
+def save_uploaded_pdf(file_name: str, file_bytes: bytes) -> Path:
     uploads_dir = Path("uploads")
     uploads_dir.mkdir(parents=True, exist_ok=True)
-    file_path = uploads_dir / file.name
-    file_bytes = file.getbuffer()
+    safe_name = Path(file_name).name
+    file_path = uploads_dir / safe_name
     file_path.write_bytes(file_bytes)
     return file_path
+
+
+def get_upload_fingerprint(file_name: str, file_bytes: bytes) -> tuple[str, str]:
+    safe_name = Path(file_name).name
+    digest = hashlib.sha256(file_bytes).hexdigest()
+    return (safe_name, digest)
+
+
+def should_ingest_upload(fingerprint: tuple[str, str], session_state: dict) -> bool:
+    return session_state.get("last_ingested_file") != fingerprint
 
 
 async def send_rag_ingest_event(pdf_path: Path) -> None:
@@ -43,15 +54,26 @@ async def send_rag_ingest_event(pdf_path: Path) -> None:
 st.title("Upload a PDF to Ingest")
 uploaded = st.file_uploader("Choose a PDF", type=["pdf"], accept_multiple_files=False)
 
-if uploaded is not None:
-    with st.spinner("Uploading and triggering ingestion..."):
-        path = save_uploaded_pdf(uploaded)
-        # Kick off the event and block until the send completes
-        asyncio.run(send_rag_ingest_event(path))
-        # Small pause for user feedback continuity
-        time.sleep(0.3)
-    st.success(f"Triggered ingestion for: {path.name}")
-    st.caption("You can upload another PDF if you like.")
+if uploaded is None:
+    st.session_state.pop("last_ingested_file", None)
+else:
+    file_bytes = uploaded.getvalue()
+    fingerprint = get_upload_fingerprint(uploaded.name, file_bytes)
+    safe_name = fingerprint[0]
+
+    if should_ingest_upload(fingerprint, st.session_state):
+        with st.spinner("Uploading and triggering ingestion..."):
+            path = save_uploaded_pdf(safe_name, file_bytes)
+            # Kick off the event and block until the send completes
+            asyncio.run(send_rag_ingest_event(path))
+            st.session_state["last_ingested_file"] = fingerprint
+            # Small pause for user feedback continuity
+            time.sleep(0.3)
+        st.success(f"Triggered ingestion for: {path.name}")
+        st.caption("You can upload another PDF if you like.")
+    else:
+        st.info(f"Already triggered ingestion for: {safe_name}")
+        st.caption("Upload a different or updated PDF to ingest again.")
 
 st.divider()
 st.title("Ask a question about your PDFs")
