@@ -40,6 +40,12 @@ async def rag_ingest_pdf(ctx: inngest.Context):
     def _upsert(chunks_and_src: RAGChunkAndSrc) -> RAGUpsertResult:
         chunks = chunks_and_src.chunks
         source_id = chunks_and_src.source_id
+        if not chunks:
+            logging.getLogger("uvicorn").warning(
+                "No extractable text chunks found for source_id=%s; skipping upsert.",
+                source_id,
+            )
+            return RAGUpsertResult(ingested=0)
         ingest_id = str(uuid.uuid4())
         texts = [chunk.text for chunk in chunks]
         vecs = embed_texts(texts)

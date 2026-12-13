@@ -12,6 +12,8 @@ load_dotenv()
 reader = PDFReader()
 EMBED_MODEL = "text-embedding-3-large"
 EMBED_DIM = 3072
+DEFAULT_EMBED_BATCH_SIZE = 64
+MAX_EMBED_BATCH_CHARS = 250_000
 
 splitter = SentenceSplitter(chunk_size=1000, chunk_overlap=200)
 
@@ -63,7 +65,7 @@ def load_and_chunk_pdf(path: str) -> list[RAGChunk]:
     last_search_pos = 0
     for node in nodes:
         chunk_text = node.get_content()
-        if not chunk_text:
+        if not chunk_text or not chunk_text.strip():
             continue
 
         start_idx = node.start_char_idx
@@ -100,11 +102,46 @@ def load_and_chunk_pdf(path: str) -> list[RAGChunk]:
 
     return chunks
 
-# Generate vector embeddings for a list of text strings
-def embed_texts(texts: list[str], client: OpenAI | None = None) -> list[list[float]]:
+# Generate vector embeddings for a list of text strings in safe batches
+def embed_texts(
+    texts: list[str],
+    client: OpenAI | None = None,
+    batch_size: int = DEFAULT_EMBED_BATCH_SIZE,
+    max_batch_chars: int = MAX_EMBED_BATCH_CHARS,
+) -> list[list[float]]:
+    if not texts:
+        return []
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    if max_batch_chars <= 0:
+        raise ValueError("max_batch_chars must be positive")
+    if any(not text or not text.strip() for text in texts):
+        raise ValueError("embed_texts received empty or whitespace-only text")
+
     openai_client = client or get_openai_client()
-    response = openai_client.embeddings.create(
-        model=EMBED_MODEL,
-        input=texts,
-    )
-    return [item.embedding for item in response.data]
+    embeddings: list[list[float]] = []
+
+    batch: list[str] = []
+    batch_chars = 0
+
+    def _flush(items: list[str]) -> None:
+        response = openai_client.embeddings.create(
+            model=EMBED_MODEL,
+            input=items,
+        )
+        ordered = sorted(response.data, key=lambda item: item.index)
+        embeddings.extend(item.embedding for item in ordered)
+
+    for text in texts:
+        text_len = len(text)
+        if batch and (len(batch) >= batch_size or batch_chars + text_len > max_batch_chars):
+            _flush(batch)
+            batch = []
+            batch_chars = 0
+        batch.append(text)
+        batch_chars += text_len
+
+    if batch:
+        _flush(batch)
+
+    return embeddings

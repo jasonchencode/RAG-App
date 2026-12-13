@@ -13,6 +13,8 @@ from qdrant_client.models import (
 
 from custom_types import RetrievedChunk
 
+DEFAULT_UPSERT_BATCH_SIZE = 100
+
 class QdrantStorage: 
     # Initialize Qdrant client and optionally create collection if it does not exist
     def __init__(
@@ -40,10 +42,30 @@ class QdrantStorage:
             field_schema=PayloadSchemaType.KEYWORD,
         )
 
-    # Upsert vectors and metadata in collection
-    def upsert(self, ids, vectors, payloads):
-        points = [PointStruct(id=ids[i], vector=vectors[i], payload=payloads[i]) for i in range(len(ids))]
-        self.client.upsert(self.collection, points=points, wait=True)
+    # Upsert vectors and metadata in collection in safe batches
+    def upsert(
+        self,
+        ids,
+        vectors,
+        payloads,
+        batch_size: int = DEFAULT_UPSERT_BATCH_SIZE,
+    ) -> None:
+        if not (len(ids) == len(vectors) == len(payloads)):
+            raise ValueError(
+                f"Mismatched upsert lengths: ids={len(ids)}, vectors={len(vectors)}, payloads={len(payloads)}"
+            )
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
+        if not ids:
+            return
+
+        for start in range(0, len(ids), batch_size):
+            end = start + batch_size
+            points = [
+                PointStruct(id=ids[i], vector=vectors[i], payload=payloads[i])
+                for i in range(start, min(end, len(ids)))
+            ]
+            self.client.upsert(self.collection, points=points, wait=True)
 
     # Delete all points for a source, or only stale points from older ingests when exclude_ingest_id is set
     def delete_by_source(self, source_id: str, exclude_ingest_id: str | None = None) -> None:
