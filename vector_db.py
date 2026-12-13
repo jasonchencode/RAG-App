@@ -1,6 +1,15 @@
 from functools import lru_cache
 from qdrant_client import QdrantClient
-from qdrant_client.models import VectorParams, Distance, PointStruct
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchValue,
+    PayloadSchemaType,
+    PointStruct,
+    VectorParams,
+)
 
 from custom_types import RetrievedChunk
 
@@ -25,10 +34,34 @@ class QdrantStorage:
                 collection_name=self.collection,
                 vectors_config=VectorParams(size=self.dim, distance=Distance.COSINE),
             )
+        self.client.create_payload_index(
+            collection_name=self.collection,
+            field_name="source",
+            field_schema=PayloadSchemaType.KEYWORD,
+        )
+
     # Upsert vectors and metadata in collection
     def upsert(self, ids, vectors, payloads):
         points = [PointStruct(id=ids[i], vector=vectors[i], payload=payloads[i]) for i in range(len(ids))]
-        self.client.upsert(self.collection, points=points)
+        self.client.upsert(self.collection, points=points, wait=True)
+
+    # Delete all points for a source, or only stale points from older ingests when exclude_ingest_id is set
+    def delete_by_source(self, source_id: str, exclude_ingest_id: str | None = None) -> None:
+        must_not = (
+            [FieldCondition(key="ingest_id", match=MatchValue(value=exclude_ingest_id))]
+            if exclude_ingest_id is not None
+            else None
+        )
+        self.client.delete(
+            collection_name=self.collection,
+            points_selector=FilterSelector(
+                filter=Filter(
+                    must=[FieldCondition(key="source", match=MatchValue(value=source_id))],
+                    must_not=must_not,
+                )
+            ),
+            wait=True,
+        )
 
     # Search for most similar vectors to a query embedding
     def search(

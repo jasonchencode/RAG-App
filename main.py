@@ -36,13 +36,14 @@ async def rag_ingest_pdf(ctx: inngest.Context):
         chunks = load_and_chunk_pdf(pdf_path)
         return RAGChunkAndSrc(chunks=chunks, source_id=source_id)
 
-    # Embed chunks and upsert them into Qdrant
+    # Embed chunks and upsert them into Qdrant, then prune any stale chunks from older versions
     def _upsert(chunks_and_src: RAGChunkAndSrc) -> RAGUpsertResult:
         chunks = chunks_and_src.chunks
         source_id = chunks_and_src.source_id
+        ingest_id = str(uuid.uuid4())
         texts = [chunk.text for chunk in chunks]
         vecs = embed_texts(texts)
-        # UUID v5 ensures there are no duplicates
+        # UUID v5 keeps IDs deterministic per chunk position; ingest_id lets us prune orphaned tail chunks
         ids = [
             str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{chunk.chunk_index}"))
             for chunk in chunks
@@ -54,10 +55,14 @@ async def rag_ingest_pdf(ctx: inngest.Context):
                 "chunk_index": chunk.chunk_index,
                 "page_number": chunk.page_number,
                 "page_end": chunk.page_end,
+                "ingest_id": ingest_id,
             }
             for chunk in chunks
         ]
-        get_qdrant_storage().upsert(ids, vecs, payloads)
+        storage = get_qdrant_storage()
+        storage.upsert(ids, vecs, payloads)
+        if source_id is not None:
+            storage.delete_by_source(source_id, exclude_ingest_id=ingest_id)
         return RAGUpsertResult(ingested=len(chunks))
 
 
