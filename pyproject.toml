@@ -15,3 +15,9 @@ dependencies = [
     "streamlit>=1.51.0",
     "uvicorn>=0.38.0",
 ]
+
+[dependency-groups]
+eval = [
+    "deepeval",
+    "pytest",
+]
