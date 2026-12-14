@@ -1,0 +1,26 @@
+# Version control & editor/OS files
+.git
+.gitignore
+.DS_Store
+
+# Secrets & local environment files (never bake into images)
+.env
+.env.*
+
+# Local virtual environments & Python caches
+.venv
+__pycache__
+*.py[oc]
+.pytest_cache
+
+# Local runtime data & uploads (mounted as volumes instead)
+qdrant_storage/
+uploads/
+data/
+.streamlit/
+*.log
+
+# Offline evaluation harness & docs not needed in production container
+evals/
+setup.md
+setup_guide.md
