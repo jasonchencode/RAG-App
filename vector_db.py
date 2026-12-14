@@ -12,6 +12,7 @@ from qdrant_client.models import (
 )
 
 from custom_types import RetrievedChunk
+from data_loader import EMBED_DIM
 
 DEFAULT_UPSERT_BATCH_SIZE = 100
 
@@ -21,7 +22,7 @@ class QdrantStorage:
         self,
         url: str = "http://localhost:6333",
         collection: str = "docs",
-        dim: int = 3072,
+        dim: int = EMBED_DIM,
         ensure_collection: bool = True,
     ):
         self.client = QdrantClient(url=url, timeout=30) # if no response, wait 30 seconds before raising an error
@@ -138,7 +139,7 @@ class QdrantStorage:
 def get_qdrant_storage(
     url: str = "http://localhost:6333",
     collection: str = "docs",
-    dim: int = 3072,
+    dim: int = EMBED_DIM,
 ) -> QdrantStorage:
     return QdrantStorage(url=url, collection=collection, dim=dim, ensure_collection=True)
 
