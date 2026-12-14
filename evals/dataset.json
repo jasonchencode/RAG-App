@@ -1,0 +1,149 @@
+{
+  "name": "rag_initial_golden_set",
+  "version": "1.0",
+  "corpus_files": [
+    "uploads/JasonChenCSResume.pdf"
+  ],
+  "cases": [
+    {
+      "id": "fact_education",
+      "category": "single_fact",
+      "question": "What university does Jason Chen attend, what is his degree program, and what is his cumulative GPA?",
+      "ground_truth": "Jason Chen attends Queen's University in Kingston, ON, pursuing a Bachelor of Computing (Honours) with a Specialization in Software Design: Computer Science (Class of 2028), with a cumulative GPA of 4.1/4.3 and Dean's Honour List recognition.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "fact_qmind_rag",
+      "category": "single_fact",
+      "question": "What vector database and web stack are mentioned in Jason's QMIND Machine Learning Developer role?",
+      "ground_truth": "In his QMIND Machine Learning Developer role, Jason uses a Pinecone vector database for an LLM-powered RAG system generating citation-backed post-operative care instructions, alongside a Next.js and PostgreSQL web platform.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "fact_evolution_of_trade",
+      "category": "single_fact",
+      "question": "What engine was used to build The Evolution of Trade and what award did it win?",
+      "ground_truth": "The Evolution of Trade was built in 36 hours using Ren'Py (a Python-based visual novel engine) at QHacks 2025, and it won Best Overall in the National Bank of Canada Challenge with a $2,000 prize.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "fact_supernova",
+      "category": "single_fact",
+      "question": "When and where did Jason work as a Computer Science Instructor, and what languages did he teach?",
+      "ground_truth": "Jason worked as a Computer Science Instructor at SuperNOVA at Dalhousie University in Halifax, NS from May 2025 to August 2025, teaching Scratch and Python.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "multi_project_metrics",
+      "category": "multi_detail",
+      "question": "Compare the quantitative impact reported for the PGA Tour Sportsbetting Model and the Housing Data Scraper projects.",
+      "ground_truth": "The PGA Tour Sportsbetting Model integrated over 17,000+ lines of Data Golf API data and improved predictive accuracy by 32%, while the Housing Data Scraper automated data collection 12x faster than manual methods and sorted over 180 data points.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "multi_skills_and_tools",
+      "category": "multi_detail",
+      "question": "Which programming languages and data/ML libraries are listed under Technical Skills?",
+      "ground_truth": "Programming Languages listed are Python, JavaScript, Java, C, HTML/CSS, and Bash. Data & ML tools listed are SQL, Pandas, NumPy, Beautiful Soup, and Streamlit.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "multi_qhacks_outreach",
+      "category": "multi_detail",
+      "question": "Summarize the scale and responsibilities of Jason's QHacks Partnerships Officer role.",
+      "ground_truth": "As Partnerships Officer for QHacks (hosting over 500 students for a 36-hour hackathon), Jason initiates outreach to 25 potential sponsors weekly and delivers 30-minute tailored pitches covering 5 sponsorship tiers.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "paraphrase_healthcare_ai",
+      "category": "paraphrase",
+      "question": "Has Jason built any medical or clinical AI tooling, and how does it handle citations?",
+      "ground_truth": "Yes, at QMIND he collaborates with practicing doctors to build an LLM-powered RAG system using custom scrapers and Pinecone to generate citation-backed post-operative care instructions, scaling toward 15-20 medical references.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "paraphrase_personal_hobbies",
+      "category": "paraphrase",
+      "question": "What non-technical hobbies or personal interests are mentioned on the resume?",
+      "ground_truth": "The listed interests are weightlifting, piano (level 10 RCM proficiency), fishing, barbering (as a hobby), and karaoke.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ]
+    },
+    {
+      "id": "ood_sourdough",
+      "category": "out_of_domain",
+      "question": "What is the ideal bulk fermentation temperature and hydration ratio for sourdough bread?",
+      "ground_truth": "The provided documents do not contain information about sourdough bread fermentation or recipes.",
+      "expected_sources": [],
+      "should_abstain": true,
+      "notes": "Completely unrelated domain; retrieval score_threshold should return 0 chunks."
+    },
+    {
+      "id": "ood_kubernetes_hpa",
+      "category": "out_of_domain",
+      "question": "How does Kubernetes HorizontalPodAutoscaler calculate desired replica counts from CPU utilization?",
+      "ground_truth": "The provided documents do not contain information about Kubernetes HorizontalPodAutoscaler.",
+      "expected_sources": [],
+      "should_abstain": true,
+      "notes": "Tech-adjacent trap; tests whether score_threshold avoids false matches against a CS resume."
+    },
+    {
+      "id": "unanswerable_high_school",
+      "category": "unanswerable_in_doc",
+      "question": "What high school did Jason Chen attend and what was his high school graduation year?",
+      "ground_truth": "The provided context does not mention Jason Chen's high school or high school graduation year.",
+      "expected_sources": [
+        {
+          "source": "JasonChenCSResume.pdf",
+          "page_number": 1
+        }
+      ],
+      "should_abstain": true,
+      "notes": "In-document negative test; retrieval may fetch the resume, and the LLM must abstain rather than guess."
+    }
+  ]
+}
