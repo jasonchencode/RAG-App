@@ -1,4 +1,6 @@
 from functools import lru_cache
+import os
+from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance,
@@ -14,26 +16,42 @@ from qdrant_client.models import (
 from custom_types import RetrievedChunk
 from data_loader import EMBED_DIM
 
+load_dotenv()
+
+DEFAULT_QDRANT_URL = "http://localhost:6333"
 DEFAULT_UPSERT_BATCH_SIZE = 100
+
+
+def get_default_qdrant_url() -> str:
+    raw = os.getenv("QDRANT_URL")
+    if raw and raw.strip():
+        return raw.strip()
+    return DEFAULT_QDRANT_URL
+
 
 class QdrantStorage: 
     # Initialize Qdrant client and optionally create collection if it does not exist
     def __init__(
         self,
-        url: str = "http://localhost:6333",
+        url: str | None = None,
         collection: str = "docs",
         dim: int = EMBED_DIM,
         ensure_collection: bool = True,
     ):
-        self.url = url
-        if url == ":memory:":
+        resolved_url = get_default_qdrant_url() if url is None else url
+        self.url = resolved_url
+        if resolved_url == ":memory:":
             self.client = QdrantClient(location=":memory:")
         else:
-            self.client = QdrantClient(url=url, timeout=30) # if no response, wait 30 seconds before raising an error
+            self.client = QdrantClient(url=resolved_url, timeout=30) # if no response, wait 30 seconds before raising an error
         self.collection = collection
         self.dim = dim
         if ensure_collection:
             self.ensure_collection()
+
+    def is_healthy(self) -> bool:
+        self.client.get_collections()
+        return True
 
     def ensure_collection(self) -> None:
         if not self.client.collection_exists(self.collection):
@@ -146,10 +164,22 @@ class QdrantStorage:
 
 
 @lru_cache(maxsize=4)
+def _cached_qdrant_storage(
+    url: str,
+    collection: str,
+    dim: int,
+) -> QdrantStorage:
+    return QdrantStorage(url=url, collection=collection, dim=dim, ensure_collection=True)
+
+
 def get_qdrant_storage(
-    url: str = "http://localhost:6333",
+    url: str | None = None,
     collection: str = "docs",
     dim: int = EMBED_DIM,
 ) -> QdrantStorage:
-    return QdrantStorage(url=url, collection=collection, dim=dim, ensure_collection=True)
+    resolved_url = get_default_qdrant_url() if url is None else url
+    return _cached_qdrant_storage(resolved_url, collection, dim)
+
+
+get_qdrant_storage.cache_clear = _cached_qdrant_storage.cache_clear  # type: ignore[attr-defined]
 

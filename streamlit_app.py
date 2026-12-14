@@ -14,13 +14,22 @@ load_dotenv()
 st.set_page_config(page_title="RAG Ingest PDF", page_icon="📄", layout="centered")
 
 
+def _is_inngest_production() -> bool:
+    return os.getenv("INNGEST_IS_PRODUCTION", "false").strip().lower() in ("1", "true", "yes")
+
+
+def get_uploads_dir() -> Path:
+    raw = os.getenv("UPLOADS_DIR")
+    return Path(raw.strip()) if raw and raw.strip() else Path("uploads")
+
+
 @st.cache_resource
 def get_inngest_client() -> inngest.Inngest:
-    return inngest.Inngest(app_id="rag_app", is_production=False)
+    return inngest.Inngest(app_id="rag_app", is_production=_is_inngest_production())
 
 
 def save_uploaded_pdf(file_name: str, file_bytes: bytes) -> Path:
-    uploads_dir = Path("uploads")
+    uploads_dir = get_uploads_dir()
     uploads_dir.mkdir(parents=True, exist_ok=True)
     safe_name = Path(file_name).name
     file_path = uploads_dir / safe_name
@@ -79,7 +88,7 @@ st.divider()
 st.title("Ask a question about your PDFs")
 
 
-async def send_rag_query_event(question: str, top_k: int) -> None:
+async def send_rag_query_event(question: str, top_k: int) -> str:
     client = get_inngest_client()
     result = await client.send(
         inngest.Event(
@@ -95,13 +104,19 @@ async def send_rag_query_event(question: str, top_k: int) -> None:
 
 
 def _inngest_api_base() -> str:
-    # Local dev server default; configurable via env
-    return os.getenv("INNGEST_API_BASE", "http://127.0.0.1:8288/v1")
+    # Local dev server default; configurable via INNGEST_API_BASE or INNGEST_BASE_URL
+    explicit = os.getenv("INNGEST_API_BASE")
+    if explicit and explicit.strip():
+        return explicit.strip().rstrip("/")
+    base = os.getenv("INNGEST_BASE_URL")
+    if base and base.strip():
+        return f"{base.strip().rstrip('/')}/v1"
+    return "http://127.0.0.1:8288/v1"
 
 
 def fetch_runs(event_id: str) -> list[dict]:
     url = f"{_inngest_api_base()}/events/{event_id}/runs"
-    resp = requests.get(url)
+    resp = requests.get(url, timeout=10)
     resp.raise_for_status()
     data = resp.json()
     return data.get("data", [])

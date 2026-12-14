@@ -1,25 +1,29 @@
 import logging
-from fastapi import FastAPI
+import os
+import uuid
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
 import inngest
 import inngest.fast_api
-from inngest.experimental import ai
-from dotenv import load_dotenv
-from rag_pipeline import retrieve_context, generate_answer
-import uuid
-import os
-import datetime
-from data_loader import load_and_chunk_pdf, embed_texts
+
+from custom_types import RAGChunkAndSrc, RAGQueryResult, RAGSearchResult, RAGUpsertResult
+from data_loader import embed_texts, load_and_chunk_pdf
+from rag_pipeline import generate_answer, retrieve_context
 from vector_db import get_qdrant_storage
-from custom_types import RAGQueryResult, RAGSearchResult, RAGUpsertResult, RAGChunkAndSrc
 
 
 load_dotenv()
+
+
+def _is_inngest_production() -> bool:
+    return os.getenv("INNGEST_IS_PRODUCTION", "false").strip().lower() in ("1", "true", "yes")
+
 
 # Initialize Inngest client for background workflows
 inngest_client = inngest.Inngest(
     app_id="rag_app",
     logger=logging.getLogger("uvicorn"),
-    is_production=False,
+    is_production=_is_inngest_production(),
     serializer=inngest.PydanticSerializer()
 )
 
@@ -108,9 +112,19 @@ async def rag_query_pdf(ctx: inngest.Context):
 
 app = FastAPI()
 
-# Health check endpoint
+# Liveness health check endpoint
 @app.get("/")
 def health():
     return {"status": "ok"}
+
+
+# Readiness check verifying Qdrant connectivity
+@app.get("/ready")
+def readiness():
+    try:
+        get_qdrant_storage().is_healthy()
+        return {"status": "ready", "qdrant": "ok"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Qdrant unavailable: {exc}") from exc
 
 inngest.fast_api.serve(app, inngest_client, [rag_ingest_pdf, rag_query_pdf])
