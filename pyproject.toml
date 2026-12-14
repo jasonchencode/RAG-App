@@ -21,3 +21,9 @@ eval = [
     "deepeval",
     "pytest",
 ]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live_eval: live end-to-end RAG evaluation calling OpenAI and DeepEval (opt-in via RUN_LIVE_EVAL=1)",
+]

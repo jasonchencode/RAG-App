@@ -27,3 +27,7 @@ data/
 
 # Logs
 *.log
+
+# Generated evaluation reports & test cache
+evals/reports/
+.pytest_cache/
