@@ -25,7 +25,11 @@ class QdrantStorage:
         dim: int = EMBED_DIM,
         ensure_collection: bool = True,
     ):
-        self.client = QdrantClient(url=url, timeout=30) # if no response, wait 30 seconds before raising an error
+        self.url = url
+        if url == ":memory:":
+            self.client = QdrantClient(location=":memory:")
+        else:
+            self.client = QdrantClient(url=url, timeout=30) # if no response, wait 30 seconds before raising an error
         self.collection = collection
         self.dim = dim
         if ensure_collection:
@@ -37,11 +41,17 @@ class QdrantStorage:
                 collection_name=self.collection,
                 vectors_config=VectorParams(size=self.dim, distance=Distance.COSINE),
             )
-        self.client.create_payload_index(
-            collection_name=self.collection,
-            field_name="source",
-            field_schema=PayloadSchemaType.KEYWORD,
-        )
+        if self.url != ":memory:":
+            self.client.create_payload_index(
+                collection_name=self.collection,
+                field_name="source",
+                field_schema=PayloadSchemaType.KEYWORD,
+            )
+
+    def recreate_collection(self) -> None:
+        if self.client.collection_exists(self.collection):
+            self.client.delete_collection(collection_name=self.collection)
+        self.ensure_collection()
 
     # Upsert vectors and metadata in collection in safe batches
     def upsert(
